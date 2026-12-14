@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <style>@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fbf7ee">
+  <meta name="description" content="烟火厨房，跟着一道家常菜练习食材处理、调味和火候。按人数备料，逐步跟做，学会看锅里的变化。">
+  <title>烟火厨房 · RIVER</title>
+  <link rel="icon" href="wok.svg">
+  <link rel="stylesheet" href="kitchen.css">
+  <link rel="stylesheet" href="../signal-learning-lab/start/study.css?v=seven1">
+  <script defer src="recipes.js"></script>
+  <script defer src="kitchen.js" blocking="render"></script>
+  <script defer src="../signal-learning-lab/start/study.js?v=seven1"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="river" viewBox="0 0 32 24"><path stroke-width="2.6" d="M1 7Q6 1 16 5T31 3M1 14Q6 8 16 12T31 10M1 21Q6 15 16 19T31 17"/></symbol>
+  <symbol id="bag" viewBox="0 0 24 24"><path d="M5 8h14l1.5 13h-17zM9 10V6a3 3 0 0 1 6 0v4"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 0 5-2 10 0V5q-5-2-10 1v14"/></symbol>
+  <symbol id="level" viewBox="0 0 24 24"><path d="M5 20v-4m7 4V10m7 10V4" stroke-width="3"/></symbol>
+  <symbol id="filter" viewBox="0 0 24 24"><path d="M2 7h4m5 0h11M2 17h11m5 0h4"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+</svg>
+<header class="page mast">
+  <a href="/signal-learning-lab/start/" class="brand" aria-label="返回江河奔涌首页"><svg aria-hidden="true"><use href="#river"/></svg>RIVER</a>
+  <a href="#home" class="word">烟火厨房</a>
+  <nav aria-label="站内导航">
+    <a href="#home" class="home-tab">今日推荐</a>
+    <a href="#recipes">家常菜谱</a>
+    <a href="#skills" class="skill-tab">技法与食材</a>
+    <button data-act="basket" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#bag"/></svg><span class="long">采购</span>清单<span id="badge" hidden></span></button>
+  </nav>
+</header>
+<main class="page" id="main" tabindex="-1"><noscript>请启用 JavaScript 查看菜谱、份量和逐步跟做。</noscript></main>
+<footer class="page">
+  <a href="#home" class="word">烟火厨房</a>
+  <a href="#skills">技法与食材</a>
+  <a href="IMAGES.md">生成示意图说明</a>
+  <a href="/signal-learning-lab/start/">回到江河奔涌 ↗</a>
+</footer>
+<dialog id="basket" aria-labelledby="list-title"></dialog>
+<dialog id="stove" aria-label="逐步跟做"></dialog>
+<div class="reminder" role="status"></div>
+<div class="tip" role="status"></div>
+</body>
+</html>
