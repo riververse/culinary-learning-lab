@@ -49,10 +49,11 @@ const sizes=r=>`<div class="sizes" aria-label="${r.name}用餐人数" role="grou
   <button data-act="more" data-id="${r.id}" aria-label="增加一人" ${portions[r.id]>=6?'disabled':''}>＋</button></div>`;
 const byline=r=>`<div class="byline"><span>${icon('clock')}约 ${minute(r)} 分钟</span><span>${icon('level')}${r.level}</span><span>${r.method}</span><span>${r.taste}</span></div>`;
 const entry=(r,i)=>`<article data-recipe="${r.id}"><a class="card" href="#${r.id}">
-  <div class="crop">${photo(r)}<span class="index">${ordinal(i+1)}</span></div>
+  <div class="crop">${photo(r)}<span class="index"><i>${ordinal(i+1)}　</i>${r.skill}</span></div>
   <h3>${r.name}${icon('arrow')}</h3>
+  <span class="ask">${r.question}</span>
   <span class="bite">${r.bite}</span>
-  <span class="small">${r.skill}　/　${minute(r)} 分钟　/　${r.level}</span>
+  <span class="small">${r.scene} · ${minute(r)} 分钟 · ${r.level}</span>
 </a></article>`;
 
 // 动态换菜时旧图只沿纸页边缘撤出。按钮和日期留在原位，多次点击也不排队。
@@ -61,9 +62,9 @@ function feature(dir=0){
   const old=canvas.firstElementChild;
   const now=new Date(day()*86400000);
   const dayText=ordinal(now.getUTCMonth()+1)+' 月 '+ordinal(now.getUTCDate())+' 日';
-  $('.lead',area).innerHTML=`<div class="kicker"><i></i>${featured===daily()?'今日推荐':'换个口味'}<em></em>${dayText}</div>
-    <h1>${r.name}</h1><p class="clue">${r.clue}</p>
-    <p class="intro">${r.intro}</p>
+  $('.lead',area).innerHTML=`<div class="kicker"><i></i>${featured===daily()?'今日推荐':'换个口味'} · ${r.scene}<em></em>${dayText}</div>
+    <h1>${r.name}</h1><p class="clue">${r.question}</p>
+    <p class="intro">${r.bite}。${r.move}</p>
     ${byline(r)}
     <p class="main-list">主料　${r.main.map(x=>x[0]).join(' · ')}</p>
     <a class="action" href="#${r.id}">看做法 ${icon('arrow')}</a>`;
@@ -114,7 +115,7 @@ function home(){
     </section>
     <section class="skills"><div class="bar"><h2>技法与食材</h2></div>
     ${recipes.map((r,i)=>`<details><summary><span class="num">${ordinal(i+1)}</span><b>${r.skill}</b>${r.name}</summary>
-    <div class="insight"><h3>下锅前怎么挑</h3><p>${r.mass}</p><h3>火候背后的道理</h3><p>${r.why}</p><a class="text-link" href="#${r.id}">去做${r.name} ↗</a></div></details>`).join('')}</section>`;
+    <div class="insight"><h3>下锅前怎么挑</h3><p>${r.mass}</p><h3>${r.clue}</h3><p>${r.why}</p><a class="text-link" href="#${r.id}">去做${r.name} ↗</a></div></details>`).join('')}</section>`;
   feature();
   $('.collection input').value=filters.q;
   if(filters.show)openFilters(true);
@@ -152,7 +153,7 @@ function filter(event){
   selects.forEach(s=>filters[s.name]=s.value);
   let count=0;
   for(const r of recipes){
-    const hit=[r.name,r.skill,r.intro,r.method,r.taste,r.bite,r.flavor,r.nutrition,...r.main,...r.seasoning].join(' ').includes(q)&&selects.every(s=>{
+    const hit=[r.name,r.skill,r.intro,r.scene,r.question,r.move,r.clue,r.method,r.taste,r.bite,r.flavor,r.nutrition,...r.main,...r.seasoning].join(' ').includes(q)&&selects.every(s=>{
       if(!s.value)return true;
       if(s.name==='time')return [false,minute(r)<=30,minute(r)>30&&minute(r)<=45,minute(r)>45][s.selectedIndex];
       return r[s.name].includes(s.value);
@@ -186,6 +187,8 @@ const common=`<section class="care"><h3>生熟分开，按中心温度判断</h3
 
 // 进入菜谱时构建纸面，调份量只替换数值，保持阅读位置和学习反馈编辑区稳定。
 function recipe(r){
+  // 用菜谱标识串联两次练习，首页换菜、目录筛选与采购清单互不影响。
+  const next=lookup(r.practice.next),other=lookup(r.practice.other);
   main.innerHTML=`<article>
     <div class="crumb"><a href="#recipes">← 全部菜谱</a><span>${r.scene}　/　${r.method}</span></div>
     <div class="front">
@@ -245,7 +248,13 @@ function recipe(r){
           </div>
         </details>
         <div data-river-lesson="${r.name}"></div>
-        <div class="end"><a href="#recipes">← 菜谱</a><a href="#${recipes[(recipes.indexOf(r)+1)%recipes.length].id}">下一道　${recipes[(recipes.indexOf(r)+1)%recipes.length].name} →</a></div>
+        <a class="practice-next" href="#${next.id}">
+          <div class="crop">${photo(next)}</div>
+          <div><span class="small">下一道 · ${next.skill} · ${minute(next)} 分钟</span>
+            <h3>${next.name} ${icon('arrow')}</h3></div>
+          <p>${r.practice.why}</p>
+        </a>
+        <div class="end"><a href="#recipes">← 菜谱</a><a href="#${other.id}">${r.practice.occasion} · ${other.name} →</a></div>
       </div>
     </div>
   </article>`;

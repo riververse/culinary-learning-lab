@@ -16,7 +16,7 @@
 - **备料**以两人份为基准，可改为一至六人。正文、逐步跟做和采购清单同步用量。做的人多时按锅面分批，时间不可简单成倍增加。
 - **采购清单**按食材名称和单位合并，省去家中用水。用量改变会重置该项勾选。份量和采购状态只保存在浏览器的 `river.kitchen.v1`。禁用本地存储仍可临时使用，支持复制未备项。
 - **逐步跟做**可以点击任一过程图进入，用上一步、下一步或方向键浏览，按 Esc 关闭。计时根据结束时刻计算，只在页面上提示，保持页面在前台，刷新或关闭页面会清除计时。它只提醒下一次检查，不能保证食材已熟。
-- **学习反馈**和总首页共享同源自评脚本。只有主动提交的自评才会影响每日规划，采购、看图、跟做和火候小测都不计入完成状态。
+- **学习反馈**使用本站附带的自评脚本。同源部署时，总首页可读取主动提交的记录。采购、看图、跟做和火候小测都不计入完成状态。
 
 ## 食品安全与图像
 
@@ -24,19 +24,36 @@
 
 成品和步骤图片均是随站点保存的生成示意图。查看[图片来源和使用说明](./IMAGES.md)。图中颗数、颜色和探针角度仅供理解步骤。
 
-## 维护与验证
+## 内容维护
 
 每道菜用 `bite` 描述一口吃到的印象，用 `flavor` 解释味道和口感分别来自哪种食材，`nutrition` 简述主要营养来源，`pairing` 推荐一个搭配。搭配菜不计入采购清单。营养资料在每道菜末尾可查。录入新菜时核对这些说明是否适用于实际使用的食材，避免把带骨生重和酱汁总量直接算成人均摄入量。
 
-这是静态站。储存库根目录的 `index.html` 即入口，不需要安装依赖或打包。用本地静态服务器从父目录提供 `/culinary-learning-lab/`，可与 `/signal-learning-lab/start/` 联调。若只启动本仓，烹饪功能可独立使用，依赖总首页的反馈与返回链接需要相应站点。
-
-```sh
-node --check kitchen.js
-node test.cjs
-```
-
 `recipes.js` 存放配方和小测。新增菜谱时使用唯一小写标识，准备两人份数量、食材名与单位，将随人数变化的用量用大括号包住对应食材名。四步各自包含标题、火力、预估时间、操作、判断、计时秒数与到点提示。没有计时的步骤填 0。配套图片放入 `assets`，同步更新 `IMAGES.md`、`updates.json` 的题目、关键词与核验日期。
 
-`kitchen.js` 管理页面路由、查找、换菜、备料和逐步跟做。海报切换借鉴八窗动效 A 窗约 1.6–2.0 秒的横向换景，按实际换菜方向裁切上张图片。切步骤时，进度、图片与计时器使用同一个步骤编号。减弱动态模式关闭切换动画、热气和盖章反馈。
+`kitchen.js` 管理页面路由、换菜、备料和逐步跟做。调整人数时只更新变化的用量。减弱动态效果后，换菜、清单划线和进度条直接显示结果。
 
-`.github/workflows/pages.yml` 负责 GitHub Pages 发布。仓库的 Pages 来源选择 GitHub Actions。推送主分支后检查工作流结果，再打开四条菜谱链接和清单验证。
+## 本地预览与检查
+
+本仓库可以单独运行。使用 Python 3 提供本地 HTTP 服务，Node.js 22 用于检查，无需安装前端依赖。在仓库根目录运行以下命令。
+
+```sh
+node test.cjs
+python3 -m http.server 8080 --bind 127.0.0.1
+```
+
+Windows 已安装 Python 启动器时，将 `python3` 换成 `py -3`。两种预览方式任选其一，切换前用 Ctrl+C 停止当前服务。
+
+| 启动服务的位置 | 首页 | 可直接刷新验证的内容 |
+| --- | --- | --- |
+| 仓库根目录 | [独立首页](http://127.0.0.1:8080/) | [可乐鸡翅](http://127.0.0.1:8080/#wings) |
+| 仓库的上一级，文件夹名为 `culinary-learning-lab` | [模拟 Pages 路径](http://127.0.0.1:8080/culinary-learning-lab/) | [可乐鸡翅](http://127.0.0.1:8080/culinary-learning-lab/#wings) |
+
+自动检查核对 4 道菜的入口、20 张本地配图、1 至 6 人份折算、步骤引用和火候小测。预览时可把两道菜加入清单，勾选共有食材后调整人数，检查总量变化的食材是否需要重新确认。
+
+导航和学习记录脚本及样式都在本仓的 [assets/river/](assets/river/)。不需要另起总首页。学习记录只写入当前浏览器的本地存储，域名、协议或端口变化后使用各自的记录。清除站点数据会删除这些记录。
+
+## 独立部署到 GitHub Pages
+
+1. 在本仓库的 **Settings → Pages → Build and deployment** 中把 **Source** 设为 **GitHub Actions**。详见 [GitHub 自定义发布工作流](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)。
+2. 推送 `main` 或手动运行 [pages.yml](.github/workflows/pages.yml) 后，先运行测试并检查脚本和更新清单。检查通过才会部署 `_site/`，其中包含首页、错误页、站点脚本与样式、图标、`updates.json`、`assets/` 和 [图片说明](IMAGES.md)。各仓库独立触发。
+3. 从工作流的部署结果打开 [项目站预期地址](https://riververse.github.io/culinary-learning-lab/)，核对上表的直达页面。在站点地址末尾加 `missing/example.html`，检查 [404 页面](404.html) 能回到本站。Python 自带静态服务器不会自动套用自定义错误页，本地可直接打开 `404.html`。详见 [GitHub 的 404 配置](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-custom-404-page-for-your-github-pages-site)。

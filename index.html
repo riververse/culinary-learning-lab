@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-river-site="culinary-learning-lab">
 <head>
   <meta charset="utf-8">
   <style>@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style>
@@ -9,10 +9,12 @@
   <title>烟火厨房 · RIVER</title>
   <link rel="icon" href="wok.svg">
   <link rel="stylesheet" href="kitchen.css">
-  <link rel="stylesheet" href="../signal-learning-lab/start/study.css?v=seven1">
+  <link rel="stylesheet" href="assets/river/study.css">
+  <link rel="stylesheet" href="assets/river/nav.css">
   <script defer src="recipes.js"></script>
   <script defer src="kitchen.js" blocking="render"></script>
-  <script defer src="../signal-learning-lab/start/study.js?v=seven1"></script>
+  <script defer src="assets/river/nav.js"></script>
+  <script defer src="assets/river/study.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -28,7 +30,7 @@
   <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
 </svg>
 <header class="page mast">
-  <a href="/signal-learning-lab/start/" class="brand" aria-label="返回江河奔涌首页"><svg aria-hidden="true"><use href="#river"/></svg>RIVER</a>
+  <a data-river-home href="https://riververse.github.io/signal-learning-lab/start/" class="brand" aria-label="返回江河奔涌首页"><svg aria-hidden="true"><use href="#river"/></svg>RIVER</a>
   <a href="#home" class="word">烟火厨房</a>
   <nav aria-label="站内导航">
     <a href="#home" class="home-tab">今日推荐</a>
@@ -42,7 +44,7 @@
   <a href="#home" class="word">烟火厨房</a>
   <a href="#skills">技法与食材</a>
   <a href="IMAGES.md">生成示意图说明</a>
-  <a href="/signal-learning-lab/start/">回到江河奔涌 ↗</a>
+  <a data-river-home href="https://riververse.github.io/signal-learning-lab/start/">回到江河奔涌 ↗</a>
 </footer>
 <dialog id="basket" aria-labelledby="list-title"></dialog>
 <dialog id="stove" aria-label="逐步跟做"></dialog>
