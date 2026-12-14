@@ -51,6 +51,7 @@ const byline=r=>`<div class="byline"><span>${icon('clock')}约 ${minute(r)} 分�
 const entry=(r,i)=>`<article data-recipe="${r.id}"><a class="card" href="#${r.id}">
   <div class="crop">${photo(r)}<span class="index">${ordinal(i+1)}</span></div>
   <h3>${r.name}${icon('arrow')}</h3>
+  <span class="bite">${r.bite}</span>
   <span class="small">${r.skill}　/　${minute(r)} 分钟　/　${r.level}</span>
 </a></article>`;
 
@@ -151,7 +152,7 @@ function filter(event){
   selects.forEach(s=>filters[s.name]=s.value);
   let count=0;
   for(const r of recipes){
-    const hit=[r.name,r.skill,r.intro,r.method,r.taste,...r.main,...r.seasoning].join(' ').includes(q)&&selects.every(s=>{
+    const hit=[r.name,r.skill,r.intro,r.method,r.taste,r.bite,r.flavor,r.nutrition,...r.main,...r.seasoning].join(' ').includes(q)&&selects.every(s=>{
       if(!s.value)return true;
       if(s.name==='time')return [false,minute(r)<=30,minute(r)>30&&minute(r)<=45,minute(r)>45][s.selectedIndex];
       return r[s.name].includes(s.value);
@@ -198,6 +199,11 @@ function recipe(r){
         <div class="btns"><button class="action" data-act="cook" aria-haspopup="dialog">${icon('book')} 逐步跟做</button><button class="sub" data-act="prep">看备料 ↓</button></div>
       </div>
     </div>
+    <dl class="dish-notes" aria-label="味道、营养与搭配">
+      <div><dt>食材与口感</dt><dd>${r.flavor}</dd></div>
+      <div><dt>营养看点</dt><dd>${r.nutrition}</dd></div>
+      <div><dt>怎么搭配</dt><dd>${r.pairing}</dd></div>
+    </dl>
     <div class="recipe-grid">
       <aside class="prep">
         <div class="bar"><h2>备料</h2>${sizes(r)}</div>
@@ -227,6 +233,17 @@ function recipe(r){
           ${[...r.fixes,['缺少食材，怎么替换？',r.swap],['留到下一餐，怎么复热？',r.store]].map(([t,v])=>`<details><summary>${t}</summary><p>${v}</p></details>`).join('')}
         </section>
         ${common}
+        <details class="food-sources">
+          <summary>营养说明与参考资料</summary>
+          <p>这里说的是主要食材能提供哪些营养。肉的肥瘦、骨头的重量和实际吃下的调味汁都不同，因此没有按人数估算热量或营养素克数。</p>
+          <div class="sources">
+            <a href="https://www.nhs.uk/live-well/eat-well/food-types/meat-nutrition/" target="_blank" rel="noopener noreferrer">肉类与蛋白质 ↗</a>
+            <a href="https://www.nhs.uk/live-well/eat-well/food-types/starchy-foods-and-carbohydrates/" target="_blank" rel="noopener noreferrer">土豆与主食 ↗</a>
+            <a href="https://www.nhs.uk/conditions/vitamins-and-minerals/iron/" target="_blank" rel="noopener noreferrer">铁的作用 ↗</a>
+            <a href="https://www.nhs.uk/live-well/eat-well/food-types/different-fats-nutrition/" target="_blank" rel="noopener noreferrer">膳食脂肪 ↗</a>
+            <a href="https://www.who.int/zh/news-room/fact-sheets/detail/healthy-diet" target="_blank" rel="noopener noreferrer">世界卫生组织 · 健康饮食 ↗</a>
+          </div>
+        </details>
         <div data-river-lesson="${r.name}"></div>
         <div class="end"><a href="#recipes">← 菜谱</a><a href="#${recipes[(recipes.indexOf(r)+1)%recipes.length].id}">下一道　${recipes[(recipes.indexOf(r)+1)%recipes.length].name} →</a></div>
       </div>

@@ -11,6 +11,9 @@ for (const r of recipes) {
   unique.add(r.id);
   const link=updates.find(item=>item.id===r.id);
   assert.equal(link?.href,'#'+r.id);
+  for(const key of ['bite','flavor','nutrition','pairing']){
+    assert(r[key]?.trim(),r.id+' 缺少 '+key);
+  }
   assert(link.title.includes(r.name) && /^\d{4}-\d{2}-\d{2}$/.test(link.date));
   for(const field of ['name','taste','level','method','group','scene','skill','clue','intro','kit','mass','why','swap','store','caution']) {
     assert(r[field]?.trim(),r.id+' 缺少 '+field);

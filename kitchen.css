@@ -88,6 +88,22 @@ nav button svg{margin-right:6px}
 .card h3{display:flex;align-items:center;justify-content:space-between;margin:13px 0 4px;font-size:clamp(19px,1.7vw,26px)}
 .card h3 svg{width:21px;rotate:-40deg;color:var(--red)}
 .card .small{display:block}
+.card .bite{display:block;font-size:clamp(14px,1.08vw,16px);line-height:1.6;margin:3px 0 6px;text-wrap:pretty}
+.dish-notes{display:grid;grid-template-columns:1fr 1.1fr 1fr;margin:clamp(24px,3vw,44px) 0 0;padding:22px 0;border-block:1px solid var(--line)}
+.dish-notes>div{padding-inline:clamp(17px,2.4vw,36px)}
+.dish-notes>div:first-child{padding-left:0}
+.dish-notes>div:last-child{padding-right:0}
+.dish-notes>div+div{border-left:1px solid var(--line)}
+.dish-notes dt{display:flex;align-items:center;gap:9px;color:var(--red);font:700 18px/1.4 var(--serif)}
+.dish-notes dt::before{content:"";background:currentColor;width:7px;height:7px;border-radius:50%}
+.dish-notes dd{margin:8px 0 0;line-height:1.84;text-wrap:pretty}
+.dish-notes+.recipe-grid{margin-top:clamp(28px,3vw,42px)}
+@media(max-width:890px){
+  .dish-notes{grid-template-columns:1fr;gap:14px;padding:18px 0}
+  .dish-notes>div,.dish-notes>div+div{border:0;padding:0}
+  .dish-notes dt{font-size:17px}
+  .dish-notes dd{margin-top:4px;font-size:15px;line-height:1.8}
+}
 details{border-bottom:1px solid var(--line)}
 summary{display:flex;align-items:baseline;gap:20px;min-height:47px;padding:16px 0;color:var(--muted);font-size:16px;list-style:none}
 summary::-webkit-details-marker{display:none}
@@ -147,6 +163,9 @@ footer .word{color:var(--ink);margin-right:auto;font-size:18px}
 .care h3{font-size:20px;color:var(--ink)}
 .care p{margin:9px 0}
 .sources{gap:6px 12px;flex-wrap:wrap;font-size:14px}
+.food-sources{font-size:15px;color:var(--muted);margin:0 0 24px}
+.food-sources summary{padding-block:10px;font-weight:600;color:var(--ink)}
+.food-sources p{margin-bottom:12px}
 .sources a{text-decoration:underline;text-underline-offset:4px;color:var(--red)}
 /* 采购和跟做都使用浏览器原生对话框，Tab 循环与 Esc 返回由浏览器管理。 */
 body:has(dialog[open]){overflow:hidden}
