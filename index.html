@@ -8,13 +8,14 @@
   <meta name="description" content="烟火厨房，跟着一道家常菜练习食材处理、调味和火候。按人数备料，逐步跟做，学会看锅里的变化。">
   <title>烟火厨房 · RIVER</title>
   <link rel="icon" href="wok.svg">
-  <link rel="stylesheet" href="kitchen.css">
-  <link rel="stylesheet" href="assets/river/study.css">
+  <link rel="stylesheet" href="kitchen.css?v=fridge1">
+  <link rel="stylesheet" href="assets/river/study.css?v=proof1">
   <link rel="stylesheet" href="assets/river/nav.css">
-  <script defer src="recipes.js"></script>
-  <script defer src="kitchen.js" blocking="render"></script>
+  <script defer src="recipes.js?v=fridge1"></script>
+  <script defer src="pantry.js?v=fridge1"></script>
+  <script defer src="kitchen.js?v=fridge1" blocking="render"></script>
   <script defer src="assets/river/nav.js"></script>
-  <script defer src="assets/river/study.js"></script>
+  <script defer src="assets/river/study.js?v=proof1"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -35,6 +36,7 @@
   <nav aria-label="站内导航">
     <a href="#home" class="home-tab">今日推荐</a>
     <a href="#recipes">家常菜谱</a>
+    <a href="#fridge">冰箱选菜</a>
     <a href="#skills" class="skill-tab">技法与食材</a>
     <button data-act="basket" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#bag"/></svg><span class="long">采购</span>清单<span id="badge" hidden></span></button>
   </nav>

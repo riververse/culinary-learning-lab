@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const recipes = require('./recipes.js');
 const updates = require('./updates.json');
+const pantry = require('./pantry.js');
 const unique = new Set();
 let photos = 0;
 for (const r of recipes) {
@@ -24,18 +25,22 @@ for (const r of recipes) {
   for(const [name,n,unit] of rows) {
     assert(n>0 && name && unit);
     for(let guests=1;guests<=6;guests++) {
-      const scaled = n*guests/2;
+      const scaled = pantry.amount([name,n,unit],guests);
+      assert.equal(scaled,n*guests/2);
       assert(scaled>0 && Number.isFinite(scaled));
-      if(unit==='只') assert(Number.isInteger(scaled));
+      if(['只','个'].includes(unit)) assert(Number.isInteger(scaled));
     }
   }
   assert.equal(r.steps.length,4);
   for(const [title,heat,duration,detail,signal,seconds,label] of r.steps) {
     assert(title && heat && duration && detail && signal);
+    assert(!/[{}]/.test(signal),'提示段不解析用量，标记应写在操作正文中');
     assert(Number.isInteger(seconds) && seconds>=0 && (!seconds || label));
     for(const [,name] of detail.matchAll(/\{([^}]+)\}/g)) assert(rows.find(row=>row[0]===name),r.id+' '+name);
   }
-  assert(r.steps.some(row=>row[3].includes('75°C')));
+  if(!r.diet)assert(r.steps.some(row=>row[3].includes('75°C')));
+  if(r.diet==='egg')assert(r.steps.some(row=>row[3].includes('凝固')));
+  assert(recipes.some(x=>x.id===r.practice.next)&&recipes.some(x=>x.id===r.practice.other));
   assert(r.test[1][r.test[2]] && r.test[3]);
   for(let i=0;i<=r.steps.length;i++) {
     const filename=r.id+(i?'-'+i:'')+'.webp';
@@ -45,5 +50,18 @@ for (const r of recipes) {
     photos++;
   }
 }
-assert.equal(recipes.length,updates.length);
+assert.equal(recipes.length+1,updates.length);
+assert(updates.some(x=>x.href==='#fridge')&&updates.every(x=>x.context));
+for(const r of recipes){
+  const stock=new Set([...r.main,...r.seasoning].map(row=>row[0]));
+  const t=r.prep+r.cook;
+  assert.equal(pantry.browse(recipes,stock,3,t).items[0].r.id,r.id);
+  assert(!pantry.browse(recipes,stock,3,t).items[0].need.length);
+  assert(!pantry.browse(recipes,stock,3,t-1).items.some(x=>x.r===r));
+}
+const result=pantry.browse(recipes,new Set(['土豆','青椒','鸡蛋']),3,30);
+assert.deepEqual(result.items.map(x=>x.r.id),['potato','tomato']);
+assert(result.items[1].need.some(row=>row[0]==='番茄'&&row[1]===450));
+assert(!result.items[0].need.some(row=>row[0]==='青椒'));
+assert(pantry.browse(recipes,new Set(),1,Infinity).items.every(x=>x.need.length));
 console.log('通过 '+recipes.length+' 道菜、'+photos+' 张配图、人数折算、步骤引用、小测及站内链接检查。');

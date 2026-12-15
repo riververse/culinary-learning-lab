@@ -40,7 +40,7 @@ function writeValue(node,value){
   node.animate([{color:'#9b2c19',transform:'translateY(3px)'},{color:'#9b2c19',offset:.45},{transform:'none'}],
     {duration:390,easing:'cubic-bezier(.22,1,.36,1)'});
 }
-const amount=(row,r)=>Number((row[1]*portions[r.id]/2).toFixed(2));
+const amount=(row,r)=>pantry.amount(row,portions[r.id]);
 const units=(row,r)=>amount(row,r)+' '+row[2];
 const format=(r,text)=>text.replace(/\{([^}]+)\}/g,(_,name)=>units([...r.main,...r.seasoning].find(a=>a[0]===name),r));
 const sizes=r=>`<div class="sizes" aria-label="${r.name}用餐人数" role="group">
@@ -67,7 +67,8 @@ function feature(dir=0){
     <p class="intro">${r.bite}。${r.move}</p>
     ${byline(r)}
     <p class="main-list">主料　${r.main.map(x=>x[0]).join(' · ')}</p>
-    <a class="action" href="#${r.id}">看做法 ${icon('arrow')}</a>`;
+    <a class="action" href="#${r.id}">看做法 ${icon('arrow')}</a>
+    <a href="#fridge" class="fridge-link">按食材选菜 ↗</a>`;
   canvas.href='#'+r.id;canvas.setAttribute('aria-label','看'+r.name+'做法');
   canvas.innerHTML=photo(r,0,'eager');
   $('.steam',area).hidden=r.id==='chicken';
@@ -108,7 +109,7 @@ function home(){
         <button data-act="filters" aria-expanded="false" aria-controls="filters">${icon('filter')}筛选</button></div>
       </div>
       <div id="filters" hidden>
-      ${[['分类','group',['肉类与禽类','汤羹与凉菜']],['总时长','time',['30 分钟以内','30–45 分钟','45 分钟以上']],['难度','level'],['口味','taste'],['做法','method']].map(([label,k,items])=>`<label>${label}<select name="${k}"><option value="">全部</option>${(items||Array.from(new Set(recipes.map(r=>r[k])))).map(a=>'<option>'+a+'</option>').join('')}</select></label>`).join('')}
+      ${[['分类','group',[...new Set(recipes.flatMap(r=>r.group.split(' ')))]],['总时长','time',['30 分钟以内','30–45 分钟','45 分钟以上']],['难度','level'],['口味','taste'],['做法','method']].map(([label,k,items])=>`<label>${label}<select name="${k}"><option value="">全部</option>${(items||Array.from(new Set(recipes.map(r=>r[k])))).map(a=>'<option>'+a+'</option>').join('')}</select></label>`).join('')}
       <button data-act="clear">清空条件</button></div>
       <div class="catalog">${recipes.map(entry).join('')}</div>
       <div id="empty" hidden>没找到合适的菜，试试换个食材。 <button data-act="clear">查看全部</button></div>
@@ -138,6 +139,107 @@ function home(){
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();rotate(e.key==='ArrowLeft'?-1:1)}
   });
 }
+// 冰箱选择只在本次页面会话中保留。用户明确打开菜谱或生成清单时，
+// 再把这次约定的人数带过去，避免试选几种搭配就改掉原有份量。
+const fridge={people:2,minutes:30,stock:new Set(),expanded:false};
+let fromFridge='';
+const primary=pantry.group(recipes,'main').sort((a,b)=>{
+  const priority=name=>['番茄','鸡蛋','土豆','青椒','小葱','挂面'].indexOf(name);
+  return (priority(a)<0?99:priority(a))-(priority(b)<0?99:priority(b));
+});
+const seasonings=pantry.group(recipes,'seasoning').filter(name=>!primary.includes(name));
+function fridgePage(){
+  const choices=names=>names.map(name=>`<label><input type="checkbox" value="${name}" ${fridge.stock.has(name)?'checked':''}><span>${name}</span></label>`).join('');
+  const options=(values,value,unit)=>values.map(n=>`<option value="${n}" ${value===n?'selected':''}>${n===Infinity?'不限时间':n+' '+unit}</option>`).join('');
+  main.innerHTML=`<div class="crumb"><a href="#recipes">← 全部菜谱</a><span>下厨之前　/　冰箱选菜</span></div>
+    <section class="finder">
+      <h1>今天冰箱里有什么？</h1>
+      <p class="intro">选出手边有的食材，看看能做哪道菜，还需要买什么。</p>
+      <div class="pantry-grid">
+        <div class="pantry-options">
+          <div class="when">
+            <label>几人吃<select name="people">${options([1,2,3,4,5,6],fridge.people,'人')}</select></label>
+            <label>可用时间<select name="minutes">${options([10,15,20,30,45,60,90,Infinity],fridge.minutes,'分钟')}</select></label>
+          </div>
+          <div class="pantry-head"><h2 id="primary-label">现有主料</h2><button data-act="fridge-clear">清空食材</button></div>
+          <div class="pantry-tags" role="group" aria-labelledby="primary-label">${choices(primary)}</div>
+          <details ${fridge.expanded?'open':''}><summary>调味料与配料 <span class="small" id="stock-count"></span></summary>
+            <div class="pantry-tags">${choices(seasonings)}</div>
+          </details>
+          <p class="note">勾选表示这一道用得够。调料没勾的也会列入补买单。多道菜合用同一样食材时，请核对总量。</p>
+        </div>
+        <div class="matches">
+          <h2 id="matches-title" role="status"></h2>
+          <p class="note">按两人份估时，含备料。多人份分批炒要多留些时间。</p>
+          <div id="pantry-list"></div>
+        </div>
+      </div>
+    </section>`;
+  $('.pantry-options details').addEventListener('toggle',e=>fridge.expanded=e.target.open);
+  $('.pantry-options').addEventListener('change',e=>{
+    const node=e.target;
+    if(node.type==='checkbox'){
+      if(node.checked)fridge.stock.add(node.value);
+      else fridge.stock.delete(node.value);
+    }else if(node.name==='minutes'||node.name==='people'){
+      fridge[node.name]=Number(node.value);
+    }
+    suggest();
+  });
+  suggest();
+}
+function suggest(){
+  const {stock,people,minutes}=fridge;
+  const {items,hasMain,soonest}=pantry.browse(recipes,stock,people,minutes);
+  const time=minutes===Infinity?'':minutes+' 分钟内';
+  const ingredients=rows=>rows.map(([name,n,u])=>name+' '+n+' '+u).join('、');
+  const done=items.filter(item=>!item.need.length).length;
+  $('#stock-count').textContent='已选 '+seasonings.filter(name=>stock.has(name)).length+' 种';
+  $('[data-act=fridge-clear]').disabled=!stock.size;
+  $('#matches-title').textContent=items.length===0?'时间有点紧':hasMain
+    ?(done?done+' 道食材齐了':'还缺几样食材')+' · '+items.length+' 道可选'
+    :(time||'全部')+' · '+items.length+' 道菜';
+  const area=$('#pantry-list');
+  area.innerHTML=items.length?items.map(({r,have,need,missing,time})=>{
+    const note=need.length?(missing?'还缺 '+missing+' 种主料':'主料齐了，核对调料'):'食材齐了，可以做';
+    return `<article class="match">
+      <a class="match-photo crop" data-serve="${r.id}" href="#${r.id}" aria-label="按 ${people} 人份做${r.name}">${photo(r)}</a>
+      <div>
+        <p class="small"><b class="${need.length?'red':'ready'}">${hasMain?note:r.scene}</b> · 约 ${time} 分钟</p>
+        <h3>${r.name}</h3>
+        <p class="small">${r.question}${r.move}</p>
+        ${have.length?`<p class="in-stock">已有　${ingredients(have)}</p>`:''}
+        ${need.length?`<p class="to-buy">${stock.size?'补买':'备料'}　${ingredients(need)}</p>`:''}
+        <div class="match-actions">
+          <a href="#${r.id}" data-serve="${r.id}">按 ${people} 人份做 ${icon('arrow')}</a>
+          <button data-act="fridge-add" data-id="${r.id}" aria-haspopup="dialog">${selected.has(r.id)?'更新采购单':need.length?'加入采购单':'核对用量'}</button>
+        </div>
+      </div>
+    </article>`;
+  }).join(''):`<p class="slow">${time}还没有合适的做法。现有菜单里，${hasMain?'用这些主料':''}最快也要约 ${soonest} 分钟。</p>
+    <button data-act="all-time" class="sub">不限时间，再选一次</button>`;
+  motion(area);
+}
+// 清单合并同名同单位原料。冰箱里有的食材只能证明单道菜够用，
+// 对多道菜的共用部分沿用原清单的总量核对机制，避免少买。
+function useFridge(r,add){
+  portions[r.id]=fridge.people;
+  if(add){
+    selected.add(r.id);
+    const rows=goods();
+    for(const row of [...r.main,...r.seasoning]){
+      const total=rows.find(item=>item[0]===row[0]&&item[2]===row[2]);
+      if(!total||total[1]!==amount(row,r))continue;
+      if(fridge.stock.has(row[0]))checked.add(signature(total));
+      else checked.delete(signature(total));
+    }
+  }
+  refreshCart();
+  if(add){
+    list();
+    $('#list-status').textContent='已按 '+fridge.people+' 人份加入'+r.name+'。可复制下方未备食材。';
+  }else fromFridge=r.id;
+}
 const filters={q:'',show:false};
 function openFilters(show=!filters.show){
   filters.show=show;
@@ -149,11 +251,13 @@ function filter(event){
   // 仅在筛选结果改变时调整可见卡片。用真实显示位置续接连续输入，不等上次动效跑完。
   const prior=event&&!quiet.matches?new Map($$('.catalog article:not([hidden])').map(el=>[el,el.getBoundingClientRect()])):null;
   const q=filters.q=$('.collection input').value.trim();
+  const words=q.replace(/西红柿/g,'番茄').replace(/怎么|怎样|为什么|如何|了|[？?]/g,' ').trim().split(/\s+/);
   const selects=$$('#filters select');
   selects.forEach(s=>filters[s.name]=s.value);
   let count=0;
   for(const r of recipes){
-    const hit=[r.name,r.skill,r.intro,r.scene,r.question,r.move,r.clue,r.method,r.taste,r.bite,r.flavor,r.nutrition,...r.main,...r.seasoning].join(' ').includes(q)&&selects.every(s=>{
+    const content=[r.name,r.skill,r.intro,r.scene,r.question,r.move,r.clue,r.method,r.taste,r.bite,r.flavor,r.nutrition,...r.main,...r.seasoning,...r.fixes].join(' ');
+    const hit=words.every(word=>content.includes(word))&&selects.every(s=>{
       if(!s.value)return true;
       if(s.name==='time')return [false,minute(r)<=30,minute(r)>30&&minute(r)<=45,minute(r)>45][s.selectedIndex];
       return r[s.name].includes(s.value);
@@ -180,8 +284,8 @@ function filter(event){
 }
 const checklist=(r,rows)=>'<ul class="quantities">'+rows.map(row=>'<li><span>'+row[0]+'</span><b>'+units(row,r)+'</b></li>').join('')+'</ul>';
 const safeLink=(slug,label)=>'<a href="https://www.cfs.gov.hk/'+slug+'.html" target="_blank" rel="noopener noreferrer">'+label+' ↗</a>';
-const common=`<section class="care"><h3>生熟分开，按中心温度判断</h3>
-  <p>生肉在冰箱冷藏室内密封解冻。不要用流水冲洗生肉，接触生肉后洗手，生熟食分开用刀、板和夹子。探针用前用后清洁。时间仅供安排，最厚处中心达到 75°C 并保持至少 30 秒再出锅。</p>
+const common=r=>`<section class="care"><h3>${r.diet?'食材处理与留餐':'生熟分开，按中心温度判断'}</h3>
+  <p>${r.diet==='egg'?'接触蛋壳和生蛋液后洗手。炒蛋完全凝固再盛到干净盘中，不要用打蛋的碗盛熟菜。':r.diet==='plant'?'处理蔬菜前洗手，用流动的清水洗净蔬菜，刀板与处理生肉的分开。做好的菜尽量现做现吃。':'生肉在冰箱冷藏室内密封解冻。不要用流水冲洗生肉，接触生肉后洗手，生熟食分开用刀、板和夹子。探针用前用后清洁。时间仅供安排，最厚处中心达到 75°C 并保持至少 30 秒再出锅。'}</p>
   <p>留餐尽早分到干净浅盒，两小时内放入 4°C 或更低的冰箱冷藏，超过三天丢弃。取出要吃的份量，复热到中心 75°C 并保持至少 30 秒，只复热一次。存放时间不明就丢弃。</p>
   <div class="sources">香港食物安全中心　${safeLink('tc_chi/trade_zone/safe_kitchen/Prevention_of_cross_contamination','防交叉污染')}${safeLink('sc_chi/trade_zone/safe_kitchen/Cooking_and_reheating','烹煮与复热')}${safeLink('tc_chi/consumer_zone/safefood_all/five_keys_apply_leftovers','剩菜处理')}</div></section>`;
 
@@ -190,7 +294,7 @@ function recipe(r){
   // 用菜谱标识串联两次练习，首页换菜、目录筛选与采购清单互不影响。
   const next=lookup(r.practice.next),other=lookup(r.practice.other);
   main.innerHTML=`<article>
-    <div class="crumb"><a href="#recipes">← 全部菜谱</a><span>${r.scene}　/　${r.method}</span></div>
+    <div class="crumb">${fromFridge===r.id?'<a href="#fridge">← 冰箱选菜</a>':'<a href="#recipes">← 全部菜谱</a>'}<span>${r.scene}　/　${r.method}</span></div>
     <div class="front">
       <div class="crop">${photo(r,0,'eager')}</div>
       <div>
@@ -218,7 +322,7 @@ function recipe(r){
       </aside>
       <div class="method"><div class="bar"><h2>图解做法</h2><small>过程图为生成示意</small></div>
         <p class="preface">${r.why}</p>
-        <div class="caution"><b>动手前</b>　生熟器具分开。生肉不要冲洗，测最厚处确认熟透。${r.caution}</div>
+        <div class="caution"><b>动手前</b>　${r.diet?'':'生熟器具分开。生肉不要冲洗，测最厚处确认熟透。'}${r.caution}</div>
         ${r.steps.map(([title,heat,time,detail,signal],i)=>`<section class="row">
           <h3><span class="num">${ordinal(i+1)}</span>${title}</h3>
           <div class="pair">
@@ -235,12 +339,13 @@ function recipe(r){
         <section class="after"><h2>遇到问题</h2>
           ${[...r.fixes,['缺少食材，怎么替换？',r.swap],['留到下一餐，怎么复热？',r.store]].map(([t,v])=>`<details><summary>${t}</summary><p>${v}</p></details>`).join('')}
         </section>
-        ${common}
+        ${common(r)}
         <details class="food-sources">
           <summary>营养说明与参考资料</summary>
-          <p>这里说的是主要食材能提供哪些营养。肉的肥瘦、骨头的重量和实际吃下的调味汁都不同，因此没有按人数估算热量或营养素克数。</p>
+          <p>这里说的是主要食材能提供哪些营养。食材的品种、分量、做法和实际吃下的调味汁都不同，因此没有按人数估算热量或营养素克数。</p>
           <div class="sources">
-            <a href="https://www.nhs.uk/live-well/eat-well/food-types/meat-nutrition/" target="_blank" rel="noopener noreferrer">肉类与蛋白质 ↗</a>
+            ${r.diet==='egg'?'<a href="https://www.change4health.gov.hk/sc/healthy_diet/facts/calories_nutrients/proteins/index_t.html" target="_blank" rel="noopener noreferrer">鸡蛋与蛋白质 ↗</a><a href="https://www.fda.gov/food/buy-store-serve-safe-food/what-you-need-know-about-egg-safety" target="_blank" rel="noopener noreferrer">炒蛋安全 ↗</a>':''}
+            ${r.diet?'<a href="https://ods.od.nih.gov/factsheets/VitaminC-Consumer/" target="_blank" rel="noopener noreferrer">蔬菜与维生素 C ↗</a>':'<a href="https://www.nhs.uk/live-well/eat-well/food-types/meat-nutrition/" target="_blank" rel="noopener noreferrer">肉类与蛋白质 ↗</a>'}
             <a href="https://www.nhs.uk/live-well/eat-well/food-types/starchy-foods-and-carbohydrates/" target="_blank" rel="noopener noreferrer">土豆与主食 ↗</a>
             <a href="https://www.nhs.uk/conditions/vitamins-and-minerals/iron/" target="_blank" rel="noopener noreferrer">铁的作用 ↗</a>
             <a href="https://www.nhs.uk/live-well/eat-well/food-types/different-fats-nutrition/" target="_blank" rel="noopener noreferrer">膳食脂肪 ↗</a>
@@ -275,7 +380,7 @@ function goods(){
   const combined=new Map();
   for(const r of recipes.filter(r=>selected.has(r.id))){
     for(const row of [...r.main,...r.seasoning]){
-      if(row[0]==='热水'||row[0]==='凉开水')continue;
+      if(!pantry.countsAsFood(row[0]))continue;
       const key=row[0]+row[2];
       const total=combined.get(key)||[row[0],0,row[2]];
       total[1]+=amount(row,r);combined.set(key,total);
@@ -391,7 +496,15 @@ function timer(){
 setInterval(()=>{if(clocks.size)tick()},500);
 document.addEventListener('visibilitychange',tick);
 stove.addEventListener('close',tick);
-basket.addEventListener('close',tick);
+basket.addEventListener('close',()=>{
+  tick();
+  // 只替换按钮文本，关闭抽屉时让焦点自然回到原按钮。
+  for(const btn of $$('[data-act=fridge-add]')){
+    const rows=pantry.browse(recipes,fridge.stock,fridge.people,fridge.minutes).items;
+    const item=rows.find(x=>x.r.id===btn.dataset.id);
+    if(item)btn.textContent=selected.has(item.r.id)?'更新采购单':item.need.length?'加入采购单':'核对用量';
+  }
+});
 function cook(i){
   const previous=step;
   stepRecipe=current;step=i;
@@ -406,8 +519,8 @@ function cook(i){
     </div></div><div>
     <h2>${title}</h2><b class="red">${heat}　·　${time}</b><p>${format(r,detail)}</p>
     <p class="cue"><b>看这里</b>　${cue}</p>
-    <details><summary>用量与安全提示</summary>${checklist(r,[...r.main,...r.seasoning])}<p>生熟分开。最厚处 75°C 以上维持至少 30 秒。${r.caution}</p></details>
-    ${duration?`<p class="note">到点提醒 · ${label}。仅页面提示，保持前台，熟度以测温为准。</p>
+    <details><summary>用量与安全提示</summary>${checklist(r,[...r.main,...r.seasoning])}<p>生熟分开。${r.diet?'':'最厚处 75°C 以上维持至少 30 秒。'}${r.caution}</p></details>
+    ${duration?`<p class="note">到点提醒 · ${label}。仅页面提示，保持前台。${r.diet?'':'熟度以测温为准。'}</p>
     <div class="timer"><b class="readout"></b><button data-act="timer">开始计时</button><button data-act="reset">复位</button></div>`:`<p class="note">本步无需倒计时。按实际状态决定何时继续。</p>`}
   </div></div><div class="alert" role="status"></div>
   <div class="cook-bottom"><button data-act="back" ${i===0?'disabled':''}>← 上一步</button>
@@ -439,6 +552,12 @@ document.addEventListener('click',e=>{
     case 'less':case 'more':
       portions[id]=Math.min(6,Math.max(1,portions[id]+(act==='less'?-1:1)));refreshCart(id);break;
     case 'basket':list();break;
+    case 'fridge-clear':
+      fridge.stock.clear();$$('.pantry-tags input').forEach(n=>n.checked=false);suggest();break;
+    case 'fridge-add':useFridge(lookup(id),true);break;
+    case 'all-time':
+      fridge.minutes=Infinity;$('.when select[name=minutes]').value='Infinity';suggest();
+      $('#matches-title').scrollIntoView({block:'nearest'});break;
     case 'choose':basket.close();if(location.hash==='#recipes')route();else location.hash='recipes';break;
     case 'add':selected.add(current.id);refreshCart();list();break;
     case 'remove':selected.delete(id);refreshCart();break;
@@ -467,8 +586,12 @@ let bookmark;
 function route(){
   if(stove.open)stove.close();if(basket.open)basket.close();
   const id=location.hash.slice(1);
+  if(id!==fromFridge)fromFridge='';
   current=lookup(id);
-  if(current){
+  if(id==='fridge'){
+    fridgePage();
+    document.title='冰箱选菜 · 烟火厨房';
+  }else if(current){
     recipe(current);
     document.title=current.name+' · 烟火厨房';
   }else{
@@ -496,9 +619,10 @@ document.addEventListener('click',e=>{
   const a=e.target.closest('a');
   if(a?.classList.contains('skip')){e.preventDefault();main.focus();return}
   if(!a||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  if(a.dataset.serve)useFridge(lookup(a.dataset.serve),false);
   if(a.matches('.card'))bookmark={dish:a.hash,hash:location.hash,top:a.getBoundingClientRect().top};
   else if(a.matches('nav a,.word,footer a'))bookmark=null;
-  if(a?.getAttribute('href')===location.hash&&['#home','#skills','#recipes'].includes(location.hash)){e.preventDefault();route()}
+  if(a?.getAttribute('href')===location.hash&&['#home','#skills','#recipes','#fridge'].includes(location.hash)){e.preventDefault();route()}
 });
 refreshCart();route();
 })();
