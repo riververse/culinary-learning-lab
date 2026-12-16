@@ -32,11 +32,20 @@ for (const r of recipes) {
     }
   }
   assert.equal(r.steps.length,4);
-  for(const [title,heat,duration,detail,signal,seconds,label] of r.steps) {
+  const guide=r.lesson;
+  assert(guide.ready && guide.explain && guide.reflect && guide.start.length===4);
+  assert(r.steps[guide.focus] && guide.choices.length===3 && guide.choices.every(([what,how])=>what && how));
+  for(const [i,[title,heat,duration,detail,signal,seconds,label]] of r.steps.entries()) {
     assert(title && heat && duration && detail && signal);
     assert(!/[{}]/.test(signal),'提示段不解析用量，标记应写在操作正文中');
     assert(Number.isInteger(seconds) && seconds>=0 && (!seconds || label));
-    for(const [,name] of detail.matchAll(/\{([^}]+)\}/g)) assert(rows.find(row=>row[0]===name),r.id+' '+name);
+    assert.equal(Boolean(guide.start[i]),seconds>0,r.id+' 计时起点 '+i);
+    for(let n=1;n<=6;n++){
+      const words=pantry.instruction(r,detail,n);
+      assert.doesNotMatch(words,/[{}]|NaN|undefined/,r.id+' 第 '+(i+1)+' 步 '+n+' 人');
+      if(r.id==='lamb'&&i===2)assert(words.includes((n*120)+' 克羊肉至少分 '+n+' 批'));
+      if(r.id==='tomato'&&[1,2].includes(i))assert(words.includes((n*(i===1?4:2))+' 毫升'));
+    }
   }
   if(!r.diet)assert(r.steps.some(row=>row[3].includes('75°C')));
   if(r.diet==='egg')assert(r.steps.some(row=>row[3].includes('凝固')));

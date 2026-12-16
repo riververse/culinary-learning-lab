@@ -42,7 +42,17 @@ function writeValue(node,value){
 }
 const amount=(row,r)=>pantry.amount(row,portions[r.id]);
 const units=(row,r)=>amount(row,r)+' '+row[2];
-const format=(r,text)=>text.replace(/\{([^}]+)\}/g,(_,name)=>units([...r.main,...r.seasoning].find(a=>a[0]===name),r));
+const format=(r,text)=>pantry.instruction(r,text,portions[r.id]);
+// 每道菜只在最容易做错的一步演示三种情况，菜谱和跟做共用同一套解释。
+// 选择描述的是当前锅况，不作为答题记录，更不代替温度检查。
+function decision(r,i){
+  const {focus,explain,choices}=r.lesson;
+  if(i!==focus)return '';
+  return '<div class="decision"><p>'+explain+'</p><strong>锅里现在怎样？</strong>'+
+    '<div role="group" aria-label="按锅里的情况看下一步">'+choices.map(([label],j)=>
+      '<button type="button" data-act="observe" data-id="'+j+'" aria-pressed="false">'+label+'</button>').join('')+
+    '</div><p class="response" role="status"></p></div>';
+}
 const sizes=r=>`<div class="sizes" aria-label="${r.name}用餐人数" role="group">
   <button data-act="less" data-id="${r.id}" aria-label="减少一人" ${portions[r.id]<=1?'disabled':''}>−</button>
   <output>${portions[r.id]} 人份</output>
@@ -256,7 +266,7 @@ function filter(event){
   selects.forEach(s=>filters[s.name]=s.value);
   let count=0;
   for(const r of recipes){
-    const content=[r.name,r.skill,r.intro,r.scene,r.question,r.move,r.clue,r.method,r.taste,r.bite,r.flavor,r.nutrition,...r.main,...r.seasoning,...r.fixes].join(' ');
+    const content=[r.name,r.skill,r.intro,r.scene,r.question,r.move,r.clue,r.method,r.taste,r.bite,r.flavor,r.nutrition,...r.main,...r.seasoning,...r.fixes,r.lesson.explain,...r.lesson.choices,...r.steps].join(' ');
     const hit=words.every(word=>content.includes(word))&&selects.every(s=>{
       if(!s.value)return true;
       if(s.name==='time')return [false,minute(r)<=30,minute(r)>30&&minute(r)<=45,minute(r)>45][s.selectedIndex];
@@ -300,9 +310,10 @@ function recipe(r){
       <div>
         <div class="kicker"><i></i>今日一课<em></em>${r.skill}</div>
         <h1>${r.name}</h1>
-        <p class="intro">${r.intro}</p>
+        <p class="intro">${r.question}${r.move}</p>
         ${byline(r)}
-        <p class="duration">准备 ${r.prep} 分钟　·　制作 ${r.cook} 分钟　·　基准 2 人份</p>
+        <p class="duration">准备 ${r.prep} 分钟　·　制作 ${r.cook} 分钟　·　按 2 人估时</p>
+        <p class="first-task">${r.lesson.ready}</p>
         <div class="btns"><button class="action" data-act="cook" aria-haspopup="dialog">${icon('book')} 逐步跟做</button><button class="sub" data-act="prep">看备料 ↓</button></div>
       </div>
     </div>
@@ -330,6 +341,7 @@ function recipe(r){
             <div><b class="red">${heat}　·　${time}</b><p class="step-text">${format(r,detail)}</p></div>
           </div>
           <p class="cue"><b>看这里</b>　${signal}</p>
+          ${decision(r,i)}
         </section>`).join('')}
         <section class="checkpoint" aria-labelledby="try-title">
           <b class="red">火候小测</b><h3 id="try-title">${r.test[0]}</h3>
@@ -352,7 +364,8 @@ function recipe(r){
             <a href="https://www.who.int/zh/news-room/fact-sheets/detail/healthy-diet" target="_blank" rel="noopener noreferrer">世界卫生组织 · 健康饮食 ↗</a>
           </div>
         </details>
-        <div data-river-lesson="${r.name}"></div>
+        <div class="debrief"><h3>这次做得怎么样？</h3><p>${r.lesson.reflect}</p>
+          <div data-river-lesson="${r.name}"></div></div>
         <a class="practice-next" href="#${next.id}">
           <div class="crop">${photo(next)}</div>
           <div><span class="small">下一道 · ${next.skill} · ${minute(next)} 分钟</span>
@@ -373,6 +386,7 @@ function updateRecipe(){
   $('.add').innerHTML=icon('bag')+(selected.has(r.id)?'已加入 · 查看采购清单':'加入采购清单');
   $$('.step-text').forEach((node,i)=>node.textContent=format(r,r.steps[i][3]));
   writeValue($('.prep output'),portions[r.id]+' 人份');
+  $('.front [data-act=cook]').innerHTML=icon('book')+' 跟做 · '+portions[r.id]+' 人份';
   $('.prep [data-act=less]').disabled=portions[r.id]===1;
   $('.prep [data-act=more]').disabled=portions[r.id]===6;
 }
@@ -517,13 +531,18 @@ function cook(i){
     <div class="frames" role="group" aria-label="跳到对应步骤">
       ${r.steps.map(([name],n)=>`<button data-act="cook" data-start="${n}" aria-label="第 ${n+1} 步，${name}" aria-pressed="${n===i}">${photo(r,n+1,'eager')}<span>${ordinal(n+1)}</span></button>`).join('')}
     </div></div><div>
-    <h2>${title}</h2><b class="red">${heat}　·　${time}</b><p>${format(r,detail)}</p>
+    <h2>${title}</h2><b class="red">${heat}　·　${time}</b>
+    ${i===0?'<p class="first-task">'+r.lesson.ready+'</p>':''}
+    <p>${format(r,detail)}</p>
     <p class="cue"><b>看这里</b>　${cue}</p>
-    <details><summary>用量与安全提示</summary>${checklist(r,[...r.main,...r.seasoning])}<p>生熟分开。${r.diet?'':'最厚处 75°C 以上维持至少 30 秒。'}${r.caution}</p></details>
-    ${duration?`<p class="note">到点提醒 · ${label}。仅页面提示，保持前台。${r.diet?'':'熟度以测温为准。'}</p>
+    ${duration?`<p class="note">${r.lesson.start[i]}后开始计时，到点提醒你${label}。仅页面提示，保持前台。${r.diet==='plant'?'':'熟度以测温为准。'}</p>
     <div class="timer"><b class="readout"></b><button data-act="timer">开始计时</button><button data-act="reset">复位</button></div>`:`<p class="note">本步无需倒计时。按实际状态决定何时继续。</p>`}
+    ${decision(r,i)}
+    <details><summary>全菜用量与安全提示</summary>${checklist(r,[...r.main,...r.seasoning])}<p>生熟分开。${r.diet==='plant'?'':'最厚处 75°C 以上维持至少 30 秒。'}${r.caution}</p></details>
+    ${i===r.steps.length-1?'<p class="note">'+r.lesson.reflect+'</p>':''}
   </div></div><div class="alert" role="status"></div>
   <div class="cook-bottom"><button data-act="back" ${i===0?'disabled':''}>← 上一步</button>
+    ${i===r.steps.length-1&&$('.debrief .rv-proof')?'<button class="note-result" data-act="log-meal">记实践</button>':''}
     <button class="action" data-act="forward">${i===r.steps.length-1?'结束跟做':'下一步 →'}</button></div>`;
   if(!was)stove.showModal();
   else $('.cook-body',stove).focus({preventScroll:true});
@@ -564,6 +583,24 @@ document.addEventListener('click',e=>{
     case 'copy':copy();break;
     case 'close':btn.closest('dialog').close();break;
     case 'cook':cook(Number(start||0));break;
+    case 'observe':{
+      const panel=btn.closest('.decision');
+      for(const choice of $$('button',panel))choice.setAttribute('aria-pressed',String(choice===btn));
+      const reply=$('.response',panel);
+      reply.textContent=current.lesson.choices[Number(id)][1];
+      motion(reply);
+      if(reply.getBoundingClientRect().bottom>(stove.open?$('.cook-bottom').getBoundingClientRect().top:innerHeight))
+        reply.scrollIntoView({block:'nearest',behavior:quiet.matches?'instant':'smooth'});
+      break;
+    }
+    case 'log-meal':{
+      // 复用已有实践编辑器。没按保存前，保留草稿、原有问题和自评。
+      stove.close();
+      const proof=$('.debrief .rv-proof');
+      if(proof?.getAttribute('aria-expanded')!=='true')proof?.click();
+      $('.debrief').scrollIntoView({block:'start'});
+      break;
+    }
     case 'guess':{
       const right=Number(id)===current.test[2];
       for(const option of $$('.checkpoint button'))option.setAttribute('aria-pressed',String(btn===option));
