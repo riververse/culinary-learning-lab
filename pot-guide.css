@@ -1,0 +1,59 @@
+/* 选菜时先看成品和四步。大图留给食物，标题、判断依据放在画面外。 */
+.preview{min-width:0;align-self:center;width:100%}
+.preview .picture{min-height:0;aspect-ratio:1.84}
+.film{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(6px,.84vw,12px);margin-block:12px}
+.film button{position:relative;overflow:hidden;aspect-ratio:1.8;border-radius:4px;min-height:45px}
+.film button[aria-pressed=true]{outline:2px solid var(--red);outline-offset:2px}
+.film button:focus-visible{outline:3px dashed var(--ink);outline-offset:3px}
+.film span{position:absolute;left:0;bottom:0;color:#fff;background:#281306d4;font-size:13px;padding:1px 8px;border-radius:0 4px 0 0}
+.film button[aria-pressed=true] span{background:var(--red)}
+.read-frame{min-height:3.4em;font-size:15px;line-height:1.7;color:var(--muted)}
+.read-frame b{display:inline;color:var(--red);margin-right:1em}
+.mise{margin-top:22px;padding:0 0 22px;border-bottom:1px solid var(--line)}
+.mise h3{font-size:21px;margin-bottom:9px}
+.mise ol{padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:18px 0 0;list-style:none}
+.mise li{padding:12px 14px 0 0;position:relative;border-top:1px solid var(--line);font-size:15px;line-height:1.75}
+.mise li:before{position:absolute;top:-5px;left:0;content:"";display:block;width:9px;height:9px;border-radius:50%;background:var(--red)}
+.mise li b{display:block;color:var(--red);margin-bottom:4px}
+.pot-study{display:flex;align-items:center;gap:10px;margin-top:14px}
+.pot-study svg{width:60%;height:auto;stroke:none;fill:none}
+.pot-study figcaption{font-size:15px;line-height:1.7}
+.pot-study b{color:var(--red);display:block}
+@media(max-width:1010px){
+  .mise ol{display:block;padding-left:6px}
+  .mise li{padding:0 0 16px 17px;border:0;border-left:1px solid var(--line)}
+  .mise li:last-child{padding-bottom:0;border-color:transparent}
+  .mise li:before{top:8px;left:-5px}
+}
+@media(max-width:780px){
+  .preview .picture{aspect-ratio:1.52}
+  .film button{aspect-ratio:1.32}
+  .read-frame{font-size:14px}
+}
+@media(max-width:560px){
+  .pot-study{display:block}
+  .pot-study svg{display:block;width:100%}
+  .pot-study figcaption{margin-top:9px}
+  .pot-study b{display:inline;margin-right:1em}
+}
+/* 点击后短暂演示，停下来可继续阅读。静态布局保留各锅况的关键差别。 */
+.probe{transform:translateY(var(--push))}
+@media(prefers-reduced-motion:no-preference){
+  .film img{transition:scale .32s var(--ease)}
+  .film button:hover img{scale:1.08}
+  .play .boil{transform-box:fill-box;transform-origin:center;animation:boil .72s ease-in-out 5}
+  .play .rolling{animation:roll .85s ease-in-out 4}
+  .play .probe{animation:probe 1.9s ease-in-out 2}
+  .play .pick{animation:pick 1.8s ease-in-out 2}
+  .play .sizzle{animation:sizzle .86s ease 4}
+  .play .scallions{animation:roll 1.9s ease 2}
+  .play .trail{transform-box:fill-box;transform-origin:center;animation:close-gap var(--close) ease-out .27s both}
+  .play .spoon{animation:spoon .44s ease-out}
+}
+@keyframes boil{0%,100%{scale:.5;opacity:.55}70%{scale:1.3;opacity:1}85%{scale:1.5;opacity:.06}}
+@keyframes roll{50%{transform:translate(3px,-7px)}}
+@keyframes probe{0%,100%{transform:translateY(var(--push))}35%{transform:translate(6px,-15px)}72%{transform:translateY(var(--push))}}
+@keyframes pick{0%,100%{transform:translateY(0)}37%{transform:translateY(22px)}70%{transform:translateY(0)}}
+@keyframes sizzle{15%{transform:translate(-3px,1px)}25%{transform:translate(1px,-2px)}}
+@keyframes close-gap{from{transform:scaleX(var(--wide))}to{transform:scaleX(var(--end))}}
+@keyframes spoon{from{transform:translateY(75px)}to{transform:translateY(0)}}

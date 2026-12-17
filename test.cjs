@@ -5,6 +5,7 @@ const path = require('node:path');
 const recipes = require('./recipes.js');
 const updates = require('./updates.json');
 const pantry = require('./pantry.js');
+const potGuide = require('./pot-guide.js');
 const unique = new Set();
 let photos = 0;
 for (const r of recipes) {
@@ -35,6 +36,26 @@ for (const r of recipes) {
   const guide=r.lesson;
   assert(guide.ready && guide.explain && guide.reflect && guide.start.length===4);
   assert(r.steps[guide.focus] && guide.choices.length===3 && guide.choices.every(([what,how])=>what && how));
+  // 哪怕同一种油被拆到几个步骤里，取用量合计也得与采购量相符。
+  const {note,groups}=potGuide.prep[r.id];
+  assert(note&&groups.length===3&&groups.every(([title,...list])=>title&&list.length));
+  for(let n=1;n<=6;n++){
+    const format=(recipe,text)=>pantry.instruction(recipe,text,n);
+    assert.doesNotMatch(potGuide.arrange(r,format),/[{}]|NaN|undefined/);
+    const totals=new Map();
+    for(const key of groups.flatMap(group=>group.slice(1))){
+      const name=key.split(':')[0];
+      totals.set(name,(totals.get(name)||0)+parseFloat(format(r,'{'+key+'}')));
+    }
+    for(const row of rows)assert.equal(totals.get(row[0]),pantry.amount(row,n),r.id+' '+row[0]);
+  }
+  const scenes=guide.choices.map((_,j)=>{
+    const svg=potGuide.show(r.id,j,true).split('</svg>')[0];
+    assert.match(svg,/^<svg /);
+    assert.doesNotMatch(svg,/undefined|NaN/);
+    return svg;
+  });
+  assert.equal(new Set(scenes).size,3,r.id+' 锅况图应各有差别');
   for(const [i,[title,heat,duration,detail,signal,seconds,label]] of r.steps.entries()) {
     assert(title && heat && duration && detail && signal);
     assert(!/[{}]/.test(signal),'提示段不解析用量，标记应写在操作正文中');

@@ -48,10 +48,11 @@ const format=(r,text)=>pantry.instruction(r,text,portions[r.id]);
 function decision(r,i){
   const {focus,explain,choices}=r.lesson;
   if(i!==focus)return '';
-  return '<div class="decision"><p>'+explain+'</p><strong>锅里现在怎样？</strong>'+
+  const first=r.id==='lamb'?0:1;
+  return '<div class="decision"><p>'+explain+'</p><strong>锅里现在怎样？点选看变化</strong>'+
     '<div role="group" aria-label="按锅里的情况看下一步">'+choices.map(([label],j)=>
-      '<button type="button" data-act="observe" data-id="'+j+'" aria-pressed="false">'+label+'</button>').join('')+
-    '</div><p class="response" role="status"></p></div>';
+      '<button type="button" data-act="observe" data-id="'+j+'" aria-pressed="'+(j===first)+'">'+label+'</button>').join('')+
+    '</div><figure class="pot-study">'+potGuide.show(r.id,first)+'</figure><p class="response" role="status">'+choices[first][1]+'</p></div>';
 }
 const sizes=r=>`<div class="sizes" aria-label="${r.name}用餐人数" role="group">
   <button data-act="less" data-id="${r.id}" aria-label="减少一人" ${portions[r.id]<=1?'disabled':''}>−</button>
@@ -66,6 +67,18 @@ const entry=(r,i)=>`<article data-recipe="${r.id}"><a class="card" href="#${r.id
   <span class="small">${r.scene} · ${minute(r)} 分钟 · ${r.level}</span>
 </a></article>`;
 
+// 在当前推荐菜里选图，保留跳到菜谱的链接。换图与进入跟做共用同一张过程图、同一条判断依据。
+function stillFrame(n){
+  const r=recipes[featured],canvas=$('.print'),[title,heat,,,signal]=r.steps[n-1]||[];
+  const buttons=$$('.film button');
+  buttons.forEach((el,i)=>el.setAttribute('aria-pressed',String(n===i)));
+  canvas.innerHTML=photo(r,n,'eager');
+  canvas.setAttribute('aria-label','看'+r.name+'做法');
+  $('.read-frame').innerHTML=n
+    ? '<b>'+title+' · '+heat+'</b>'+signal
+    : '<b>生成示意图 · 点小图看步骤</b>'+r.lesson.ready;
+  if(n&&!quiet.matches)motion(canvas.firstElementChild);
+}
 // 动态换菜时旧图只沿纸页边缘撤出。按钮和日期留在原位，多次点击也不排队。
 function feature(dir=0){
   const r=recipes[featured],area=$('.spot'),canvas=$('.print',area);
@@ -79,8 +92,11 @@ function feature(dir=0){
     <p class="main-list">主料　${r.main.map(x=>x[0]).join(' · ')}</p>
     <a class="action" href="#${r.id}">看做法 ${icon('arrow')}</a>
     <a href="#fridge" class="fridge-link">按食材选菜 ↗</a>`;
-  canvas.href='#'+r.id;canvas.setAttribute('aria-label','看'+r.name+'做法');
-  canvas.innerHTML=photo(r,0,'eager');
+  canvas.href='#'+r.id;
+  $('.film',area).innerHTML=['成品',...r.steps.map(row=>row[0])].map((title,i)=>
+    '<button data-act="frame" data-id="'+i+'" aria-label="查看'+(i?'第'+i+'步，':'')+title+'">'+
+      photo(r,i)+'<span>'+(i?ordinal(i):'成品')+'</span></button>').join('');
+  stillFrame(0);
   $('.steam',area).hidden=r.id==='chicken';
   $('.counter',area).textContent=ordinal(featured+1)+' / '+ordinal(recipes.length);
   $('.seal b',area).textContent=r.skill.slice(0,2);
@@ -99,7 +115,7 @@ function rotate(dir){featured=(featured+dir+recipes.length)%recipes.length;featu
 function home(){
   main.innerHTML=`<section class="spot" aria-label="推荐菜品" aria-roledescription="轮播">
       <div class="lead" aria-live="polite" aria-atomic="true"></div>
-      <div class="picture"><a class="print"></a>
+      <div class="preview"><div class="picture"><a class="print"></a>
         <svg class="steam" viewBox="0 0 300 240" aria-hidden="true">
           <path d="M112 247 C35 148 188 138 122 56 S90 15 109 -26"/>
           <path d="M170 251 C102 175 229 130 155 90 S153 19 124 -22"/>
@@ -111,6 +127,9 @@ function home(){
           <span class="counter"></span>
           <button aria-label="下一道" data-act="next">${icon('arrow')}</button>
         </div>
+      </div>
+        <div class="film" role="group" aria-label="从成品看做法"></div>
+        <p class="read-frame" aria-live="polite"></p>
       </div>
     </section>
     <section class="collection">
@@ -146,6 +165,12 @@ function home(){
   });
   area.addEventListener('dragstart',e=>e.preventDefault());
   $('.spot').addEventListener('keydown',e=>{
+    if(e.target.closest('.film')&&['ArrowLeft','ArrowRight'].includes(e.key)){
+      e.preventDefault();
+      const frames=$$('.film button');
+      const n=(Number(e.target.dataset.id)+(e.key==='ArrowRight'?1:-1)+frames.length)%frames.length;
+      stillFrame(n);frames[n].focus();return;
+    }
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();rotate(e.key==='ArrowLeft'?-1:1)}
   });
 }
@@ -334,6 +359,7 @@ function recipe(r){
       <div class="method"><div class="bar"><h2>图解做法</h2><small>过程图为生成示意</small></div>
         <p class="preface">${r.why}</p>
         <div class="caution"><b>动手前</b>　${r.diet?'':'生熟器具分开。生肉不要冲洗，测最厚处确认熟透。'}${r.caution}</div>
+        <section class="mise" aria-label="按先后分好食材"></section>
         ${r.steps.map(([title,heat,time,detail,signal],i)=>`<section class="row">
           <h3><span class="num">${ordinal(i+1)}</span>${title}</h3>
           <div class="pair">
@@ -385,6 +411,7 @@ function updateRecipe(){
   else $$('.grams li b').forEach((el,i)=>writeValue(el,units(rows[i],r)));
   $('.add').innerHTML=icon('bag')+(selected.has(r.id)?'已加入 · 查看采购清单':'加入采购清单');
   $$('.step-text').forEach((node,i)=>node.textContent=format(r,r.steps[i][3]));
+  $('.mise').innerHTML=potGuide.arrange(r,format);
   writeValue($('.prep output'),portions[r.id]+' 人份');
   $('.front [data-act=cook]').innerHTML=icon('book')+' 跟做 · '+portions[r.id]+' 人份';
   $('.prep [data-act=less]').disabled=portions[r.id]===1;
@@ -565,6 +592,7 @@ document.addEventListener('click',e=>{
   const {act,id,start}=btn.dataset;
   switch(act){
     case 'prev':case 'next':rotate(act==='next'?1:-1);break;
+    case 'frame':stillFrame(Number(id));break;
     case 'filters':openFilters();break;
     case 'clear':$('.collection input').value='';$$('#filters select').forEach(s=>s.selectedIndex=0);filter(e);break;
     case 'prep':$('.prep').scrollIntoView({block:'start',behavior:quiet.matches?'instant':'smooth'});break;
@@ -587,6 +615,7 @@ document.addEventListener('click',e=>{
       const panel=btn.closest('.decision');
       for(const choice of $$('button',panel))choice.setAttribute('aria-pressed',String(choice===btn));
       const reply=$('.response',panel);
+      $('.pot-study',panel).innerHTML=potGuide.show(current.id,Number(id),true);
       reply.textContent=current.lesson.choices[Number(id)][1];
       motion(reply);
       if(reply.getBoundingClientRect().bottom>(stove.open?$('.cook-bottom').getBoundingClientRect().top:innerHeight))
